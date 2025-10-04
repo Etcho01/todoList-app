@@ -1,0 +1,64 @@
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_DATABASE: todo_db
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./backend/mysql-init:/docker-entrypoint-initdb.d
+    networks:
+      - backend_net
+    ports:
+      - "3306:3306"
+
+  backend:
+    build:
+      context: ./backend
+    container_name: todo-backend
+    env_file:
+      - ./backend/.env
+    depends_on:
+      - mysql-db
+    ports:
+      - "5000:5000"
+    networks:
+      - backend_net
+      - frontend_net
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: todo-frontend
+    ports:
+      - "3000:80"
+    environment:
+      REACT_APP_API_URL: http://todo-backend:5000
+    depends_on:
+      - backend
+    networks:
+      - frontend_net
+
+  phpmyadmin:                             # 👈 new service
+    image: phpmyadmin:latest
+    container_name: pma
+    environment:
+      PMA_HOST: mysql-db                   # connect to mysql service
+      PMA_USER: root
+      PMA_PASSWORD: secret
+    ports:
+      - "8080:80"                          # access phpMyAdmin at http://localhost:8080
+    depends_on:
+      - mysql-db
+    networks:
+      - backend_net
+
+networks:
+  backend_net:
+    driver: bridge
+  frontend_net:
+    driver: bridge
+
+volumes:
+  mysql-data:
